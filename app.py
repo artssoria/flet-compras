@@ -4,6 +4,7 @@ from datetime import datetime
 
 DB = "compras.db"
 
+
 def init_db():
     conn = sqlite3.connect(DB)
     c = conn.cursor()
@@ -33,6 +34,7 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 def main(page: ft.Page):
     page.title = "Gestor de Compras Flet"
     page.window_width = 500
@@ -40,10 +42,13 @@ def main(page: ft.Page):
     page.vertical_alignment = "start"
     page.scroll = "auto"
 
+    # --- Botón de tema ---
+    theme_button = ft.IconButton(ft.Icons.DARK_MODE, tooltip="Cambiar tema")
+
     # --- Tema y modo ---
     def set_theme(mode):
         if mode == "dark":
-            page.theme_mode = "dark"
+            page.theme_mode = ft.ThemeMode.DARK
             page.bgcolor = ft.Colors.BLUE_GREY_900
             page.theme = ft.Theme(
                 color_scheme=ft.ColorScheme(
@@ -57,8 +62,9 @@ def main(page: ft.Page):
                     on_background=ft.Colors.WHITE,
                 )
             )
+            theme_button.icon = ft.Icons.LIGHT_MODE
         else:
-            page.theme_mode = "light"
+            page.theme_mode = ft.ThemeMode.LIGHT
             page.bgcolor = ft.Colors.CYAN_50
             page.theme = ft.Theme(
                 color_scheme=ft.ColorScheme(
@@ -72,84 +78,130 @@ def main(page: ft.Page):
                     on_background=ft.Colors.BLACK,
                 )
             )
+            theme_button.icon = ft.Icons.DARK_MODE
+        page.client_storage.set("app.theme", mode)
         page.update()
 
-    set_theme("light")
-
     def toggle_theme(e):
-        set_theme("dark" if page.theme_mode == "light" else "light")
+        current = page.client_storage.get("app.theme")
+        new_mode = "dark" if current != "dark" else "light"
+        set_theme(new_mode)
+
+    theme_button.on_click = toggle_theme
+
+    # --- Cargar tema guardado ---
+    def load_stored_theme():
+        stored = page.client_storage.get("app.theme")
+        mode = stored if stored in ("light", "dark") else "light"
+        set_theme(mode)
 
     # --- Estado ---
     page.session.set("user_id", None)
     page.session.set("ticket_id", None)
 
+    # Cargar tema al iniciar
+    load_stored_theme()
+
+    # --- Vistas ---
+
     def login_view():
         username = ft.TextField(label="Usuario", autofocus=True)
         password = ft.TextField(label="Contraseña", password=True)
-        msg = ft.Text("", color="red")
+        msg = ft.Text("", color=ft.Colors.RED)
+
         def do_login(e):
             conn = sqlite3.connect(DB)
             c = conn.cursor()
             c.execute("SELECT id, password FROM users WHERE username=?", (username.value,))
             row = c.fetchone()
+            conn.close()
             if row and row[1] == password.value:
                 page.session.set("user_id", row[0])
                 page.go("/compras")
             else:
                 msg.value = "Usuario o contraseña incorrectos"
                 page.update()
-            conn.close()
+
         def go_register(e):
             page.go("/register")
+
         return ft.Container(
-            ft.Column([
-                ft.Row([
-                    ft.Text("Iniciar sesión", size=24, weight="bold", expand=True),
-                ], alignment="center"),
-                username, password,
-                ft.Row([
-                    ft.ElevatedButton("Entrar", on_click=do_login),
-                    ft.TextButton("Registrarse", on_click=go_register)
-                ]),
-                msg
-            ], alignment="center", horizontal_alignment="center", spacing=10),
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Text("Iniciar sesión", size=24, weight="bold", expand=True),
+                            theme_button,
+                        ],
+                        alignment="center",
+                    ),
+                    username,
+                    password,
+                    ft.Row(
+                        [
+                            ft.ElevatedButton("Entrar", on_click=do_login),
+                            ft.TextButton("Registrarse", on_click=go_register),
+                        ]
+                    ),
+                    msg,
+                ],
+                alignment="center",
+                horizontal_alignment="center",
+                spacing=10,
+            ),
             padding=30,
             border_radius=16,
-            bgcolor=ft.Colors.CYAN_50
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         )
 
     def register_view():
         username = ft.TextField(label="Usuario", autofocus=True)
         password = ft.TextField(label="Contraseña", password=True)
-        msg = ft.Text("", color="red")
+        msg = ft.Text("", color=ft.Colors.RED)
+
         def do_register(e):
             conn = sqlite3.connect(DB)
             c = conn.cursor()
             try:
-                c.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username.value, password.value))
+                c.execute("INSERT INTO users (username, password) VALUES (?, ?)",
+                          (username.value, password.value))
                 conn.commit()
                 msg.value = "Usuario registrado. Inicia sesión."
             except sqlite3.IntegrityError:
                 msg.value = "El usuario ya existe"
             conn.close()
             page.update()
+
         def go_login(e):
             page.go("/")
+
         return ft.Container(
-            ft.Column([
-                ft.Row([
-                    ft.Text("Registro", size=24, weight="bold", expand=True),
-                ], alignment="center"),
-                username, password,
-                ft.Row([
-                    ft.ElevatedButton("Registrarse", on_click=do_register),
-                    ft.TextButton("Volver", on_click=go_login)
-                ]),
-                msg
-            ], alignment="center", horizontal_alignment="center", spacing=10),
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Text("Registro", size=24, weight="bold", expand=True),
+                            theme_button,
+                        ],
+                        alignment="center",
+                    ),
+                    username,
+                    password,
+                    ft.Row(
+                        [
+                            ft.ElevatedButton("Registrarse", on_click=do_register),
+                            ft.TextButton("Volver", on_click=go_login),
+                        ]
+                    ),
+                    msg,
+                ],
+                alignment="center",
+                horizontal_alignment="center",
+                spacing=10,
+            ),
             padding=30,
             border_radius=16,
-            bgcolor=ft.Colors.CYAN_50
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         )
 
     def compras_view():
@@ -158,13 +210,13 @@ def main(page: ft.Page):
             page.go("/")
             return
 
-        negocio = ft.TextField(label="Nombre del negocio", width=page.window_width-60)
+        negocio = ft.TextField(label="Nombre del negocio", width=page.window_width - 60)
         producto = ft.TextField(label="Producto", expand=True)
         cantidad = ft.TextField(label="Cantidad", width=80)
         precio = ft.TextField(label="Precio", width=100)
         compras_list = ft.Column(scroll="auto")
         total_text = ft.Text("Total: $0.00", size=20, weight="bold")
-        msg = ft.Text("", color="green")
+        msg = ft.Text("", color=ft.Colors.GREEN)
 
         edit_mode = {"active": False, "compra_id": None}
 
@@ -195,21 +247,33 @@ def main(page: ft.Page):
                 total += sub
                 compras_list.controls.append(
                     ft.Container(
-                        ft.Row([
-                            ft.Text(prod, expand=True, size=16),
-                            ft.Text(str(cant), width=40, size=16),
-                            ft.Text(f"${prec:.2f}", width=70, size=16),
-                            ft.Text(f"${sub:.2f}", width=80, size=16),
-                            ft.IconButton(ft.Icons.EDIT, icon_color=ft.Colors.BLUE_400, tooltip="Editar", on_click=lambda e, cid=compra_id: editar_compra(cid)),
-                            ft.IconButton(ft.Icons.DELETE, icon_color=ft.Colors.PINK_400, tooltip="Eliminar", on_click=lambda e, cid=compra_id: eliminar_compra(cid))
-                        ], alignment="center"),
+                        ft.Row(
+                            [
+                                ft.Text(prod, expand=True, size=13),
+                                ft.Text(str(cant), width=35, size=13),
+                                ft.Text(f"${prec:.2f}", width=60, size=13),
+                                ft.Text(f"${sub:.2f}", width=70, size=13),
+                                ft.IconButton(
+                                    ft.Icons.EDIT,
+                                    icon_color=ft.Colors.BLUE_400,
+                                    tooltip="Editar",
+                                    on_click=lambda e, cid=compra_id: editar_compra(cid),
+                                ),
+                                ft.IconButton(
+                                    ft.Icons.DELETE,
+                                    icon_color=ft.Colors.PINK_400,
+                                    tooltip="Eliminar",
+                                    on_click=lambda e, cid=compra_id: eliminar_compra(cid),
+                                ),
+                            ],
+                            alignment="center",
+                        ),
                         padding=5,
                         border_radius=8,
-                        bgcolor=ft.Colors.CYAN_100  # <--- SOLO ESTE COLOR, SIN with_opacity
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                     )
                 )
             total_text.value = f"Total: ${total:.2f}"
-            # Actualiza total en ticket
             c.execute("UPDATE tickets SET total=? WHERE id=?", (total, ticket_id))
             conn.commit()
             conn.close()
@@ -240,10 +304,8 @@ def main(page: ft.Page):
             precio.value = ""
             msg.value = "Producto agregado"
             cargar_compras()
-            page.update()
 
         def editar_compra(compra_id):
-            # Cargar datos en los campos
             conn = sqlite3.connect(DB)
             c = conn.cursor()
             c.execute("SELECT producto, cantidad, precio FROM compras WHERE id=?", (compra_id,))
@@ -259,6 +321,10 @@ def main(page: ft.Page):
                 page.update()
 
         def actualizar_compra(e):
+            if not edit_mode["active"]:
+                msg.value = "No hay ningún producto en modo edición"
+                page.update()
+                return
             if not producto.value or not cantidad.value or not precio.value:
                 msg.value = "Completa todos los campos"
                 page.update()
@@ -282,9 +348,8 @@ def main(page: ft.Page):
             precio.value = ""
             edit_mode["active"] = False
             edit_mode["compra_id"] = None
-            msg.value = "Producto actualizado"
+            msg.value = "Producto actualizado correctamente"
             cargar_compras()
-            page.update()
 
         def cancelar_edicion(e):
             producto.value = ""
@@ -305,30 +370,20 @@ def main(page: ft.Page):
                 cancelar_edicion(None)
             cargar_compras()
 
-        def guardar_negocio(e):
-            conn = sqlite3.connect(DB)
-            c = conn.cursor()
-            ticket_id = page.session.get("ticket_id")
-            c.execute("UPDATE tickets SET negocio=? WHERE id=?", (negocio.value, ticket_id))
-            conn.commit()
-            conn.close()
-            msg.value = "Negocio guardado"
-            page.update()
-
         def finalizar_ticket(e):
             conn = sqlite3.connect(DB)
             c = conn.cursor()
             ticket_id = page.session.get("ticket_id")
-            c.execute("UPDATE tickets SET fecha=? WHERE id=?", (datetime.now().isoformat(), ticket_id))
+            c.execute("UPDATE tickets SET negocio=?, fecha=? WHERE id=?",
+                      (negocio.value, datetime.now().isoformat(), ticket_id))
             conn.commit()
-            # Crea nuevo ticket vacío
             c.execute("INSERT INTO tickets (negocio, fecha, total, user_id) VALUES (?, ?, ?, ?)",
                       ("", datetime.now().isoformat(), 0, user_id))
             conn.commit()
             page.session.set("ticket_id", c.lastrowid)
             conn.close()
             cargar_compras()
-            msg.value = "Compra finalizada y guardada en historial"
+            msg.value = "Compra finalizada y guardada"
             page.update()
 
         def ver_historial(e):
@@ -339,59 +394,87 @@ def main(page: ft.Page):
             page.session.set("ticket_id", None)
             page.go("/")
 
+        # --- Botón dinámico ---
+        action_button = ft.ElevatedButton(
+            "Agregar",
+            style=ft.ButtonStyle(padding=ft.padding.symmetric(10, 10)),
+        )
+
+        cancel_button = ft.TextButton("Cancelar", visible=False)
+
+        def update_button_state():
+            if edit_mode["active"]:
+                action_button.text = "Actualizar"
+                action_button.on_click = actualizar_compra
+                cancel_button.visible = True
+            else:
+                action_button.text = "Agregar"
+                action_button.on_click = agregar_compra
+                cancel_button.visible = False
+            page.update()
+
+        cancel_button.on_click = lambda e: (cancelar_edicion(e), update_button_state())
+        action_button.on_click = lambda e: (agregar_compra(e) if not edit_mode["active"] else actualizar_compra(e))
+
+        # Cargar datos iniciales
         cargar_ticket()
         cargar_compras()
 
         return ft.Container(
-            ft.Column([
-                ft.Row([
-                    ft.Text("Compras", size=24, weight="bold", expand=True),
-                    ft.IconButton(ft.Icons.LOGOUT, tooltip="Cerrar sesión", on_click=logout)
-                ], alignment="center"),
-                ft.Divider(),
-                negocio,
-                ft.Divider(),
-                ft.Text("Agregar producto:", size=18, weight="bold"),
-                ft.Row([
-                    producto,
-                ], alignment="center"),
-                ft.Row([
-                    cantidad,
-                    precio,
-                    ft.ElevatedButton(
-                        "Actualizar" if edit_mode["active"] else "Agregar",
-                        on_click=actualizar_compra if edit_mode["active"] else agregar_compra,
-                        style=ft.ButtonStyle(padding=ft.padding.symmetric(horizontal=10, vertical=10))
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Text("Compras", size=24, weight="bold", expand=True),
+                            theme_button,
+                            ft.IconButton(ft.Icons.LOGOUT, tooltip="Cerrar sesión", on_click=logout),
+                        ],
+                        alignment="center",
                     ),
-                    ft.TextButton("Cancelar", visible=edit_mode["active"], on_click=cancelar_edicion)
-                ], alignment="center"),
-                msg,
-                ft.Divider(),
-                ft.Text("Productos agregados:", size=16, weight="bold"),
-                ft.Container(
-                    compras_list,
-                    height=220,
-                    expand=False,
-                    bgcolor=ft.Colors.CYAN_100,
-                    border_radius=10,
-                    padding=10
-                ),
-                total_text,
-                ft.Divider(),
-                ft.Container(
-                    ft.Column([
-                        ft.Row([
-                            ft.ElevatedButton("Guardar negocio", on_click=guardar_negocio, expand=True),
-                            ft.ElevatedButton("Finalizar y guardar compra", on_click=finalizar_ticket, expand=True),
-                        ], alignment="center", vertical_alignment="center"),
-                        ft.ElevatedButton("Historial de compras", on_click=ver_historial, style=ft.ButtonStyle(padding=ft.padding.symmetric(vertical=12)), expand=True),
-                    ], horizontal_alignment="center", spacing=10),
-                    padding=10
-                ),
-            ], scroll="auto", horizontal_alignment="center", spacing=8),
+                    ft.Divider(),
+                    negocio,
+                    ft.Divider(),
+                    ft.Text("Agregar producto:", size=18, weight="bold"),
+                    ft.Row([producto], alignment="center"),
+                    ft.Row(
+                        [
+                            cantidad,
+                            precio,
+                            action_button,
+                            cancel_button,
+                        ],
+                        alignment="center",
+                    ),
+                    msg,
+                    ft.Divider(),
+                    ft.Text("Productos agregados:", size=16, weight="bold"),
+                    ft.Container(
+                        compras_list,
+                        height=220,
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                        border_radius=10,
+                        padding=10,
+                    ),
+                    total_text,
+                    ft.Divider(),
+                    ft.Container(
+                        ft.Column(
+                            [
+                                ft.ElevatedButton("Finalizar y guardar compra", on_click=finalizar_ticket, expand=True),
+                                ft.ElevatedButton("Historial de compras", on_click=ver_historial, expand=True),
+                            ],
+                            spacing=12,
+                        ),
+                        padding=10,
+                    ),
+                ],
+                scroll="auto",
+                horizontal_alignment="center",
+                spacing=8,
+            ),
             padding=10,
             expand=True,
-            bgcolor=ft.Colors.CYAN_50
+            bgcolor=page.bgcolor,
         )
 
     def historial_view():
@@ -399,36 +482,52 @@ def main(page: ft.Page):
         if not user_id:
             page.go("/")
             return
+
         conn = sqlite3.connect(DB)
         c = conn.cursor()
         c.execute("SELECT id, negocio, fecha, total FROM tickets WHERE user_id=? AND total>0 ORDER BY fecha DESC", (user_id,))
         rows = c.fetchall()
         conn.close()
+
         def ver_detalle(e, ticket_id):
             page.go(f"/detalle/{ticket_id}")
+
         historial = []
         for tid, neg, fecha, total in rows:
             historial.append(
-                ft.Row([
-                    ft.Text(neg, expand=True),
-                    ft.Text(fecha.split("T")[0]),
-                    ft.Text(f"${total:.2f}"),
-                    ft.ElevatedButton("Ver detalle", on_click=lambda e, tid=tid: ver_detalle(e, tid))
-                ], alignment="center")
+                ft.Row(
+                    [
+                        ft.Text(neg, expand=True),
+                        ft.Text(fecha.split("T")[0]),
+                        ft.Text(f"${total:.2f}"),
+                        ft.ElevatedButton("Ver detalle", on_click=lambda e, tid=tid: ver_detalle(e, tid)),
+                    ],
+                    alignment="center",
+                )
             )
+
         def volver(e):
             page.go("/compras")
+
         return ft.Container(
-            ft.Column([
-                ft.Row([
-                    ft.Text("Historial de compras", size=24, weight="bold", expand=True),
-                ], alignment="center"),
-                *historial,
-                ft.ElevatedButton("Volver", on_click=volver)
-            ], scroll="auto", spacing=10),
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Text("Historial de compras", size=24, weight="bold", expand=True),
+                            theme_button,
+                        ],
+                        alignment="center",
+                    ),
+                    *historial,
+                    ft.ElevatedButton("Volver", on_click=volver),
+                ],
+                scroll="auto",
+                spacing=10,
+            ),
             padding=20,
             border_radius=16,
-            bgcolor=ft.Colors.CYAN_50
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         )
 
     def detalle_view(ticket_id):
@@ -436,6 +535,7 @@ def main(page: ft.Page):
         if not user_id:
             page.go("/")
             return
+
         conn = sqlite3.connect(DB)
         c = conn.cursor()
         c.execute("SELECT negocio, fecha, total FROM tickets WHERE id=?", (ticket_id,))
@@ -443,44 +543,62 @@ def main(page: ft.Page):
         c.execute("SELECT producto, cantidad, precio, subtotal FROM compras WHERE ticket_id=?", (ticket_id,))
         compras = c.fetchall()
         conn.close()
+
         def volver(e):
             page.go("/historial")
+
         return ft.Container(
-            ft.Column([
-                ft.Text("Detalle de la compra", size=24, weight="bold"),
-                ft.Text(f"Negocio: {ticket[0]}"),
-                ft.Text(f"Fecha: {ticket[1].split('T')[0]}"),
-                ft.Text(f"Total: ${ticket[2]:.2f}"),
-                ft.Divider(),
-                ft.Text("Productos:", size=18),
-                *[ft.Row([
-                    ft.Text(prod, expand=True), ft.Text(str(cant)), ft.Text(f"${precio:.2f}"), ft.Text(f"${sub:.2f}")
-                ]) for prod, cant, precio, sub in compras],
-                ft.ElevatedButton("Volver", on_click=volver)
-            ], scroll="auto", spacing=8),
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Text("Detalle de compra", size=24, weight="bold", expand=True),
+                            theme_button,
+                        ],
+                        alignment="center",
+                    ),
+                    ft.Text(f"Negocio: {ticket[0]}"),
+                    ft.Text(f"Fecha: {ticket[1].split('T')[0]}"),
+                    ft.Text(f"Total: ${ticket[2]:.2f}"),
+                    ft.Divider(),
+                    ft.Text("Productos:", size=18, weight="bold"),
+                    *[ft.Row([
+                        ft.Text(prod, expand=True),
+                        ft.Text(str(cant)),
+                        ft.Text(f"${precio:.2f}"),
+                        ft.Text(f"${sub:.2f}")
+                    ]) for prod, cant, precio, sub in compras],
+                    ft.ElevatedButton("Volver", on_click=volver),
+                ],
+                scroll="auto",
+                spacing=10,
+            ),
             padding=20,
             border_radius=16,
-            bgcolor=ft.Colors.CYAN_50
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         )
 
-    def route_change(route):
+    def route_change(e):
         page.views.clear()
-        current_route = route.route
-        if current_route == "/":
+        route = page.route
+
+        if route == "/":
             page.views.append(ft.View("/", [login_view()]))
-        elif current_route == "/register":
+        elif route == "/register":
             page.views.append(ft.View("/register", [register_view()]))
-        elif current_route == "/compras":
+        elif route == "/compras":
             page.views.append(ft.View("/compras", [compras_view()]))
-        elif current_route == "/historial":
+        elif route == "/historial":
             page.views.append(ft.View("/historial", [historial_view()]))
-        elif current_route.startswith("/detalle/"):
-            ticket_id = int(current_route.split("/")[-1])
-            page.views.append(ft.View(current_route, [detalle_view(ticket_id)]))
+        elif route.startswith("/detalle/"):
+            tid = int(route.split("/")[-1])
+            page.views.append(ft.View(route, [detalle_view(tid)]))
+
         page.update()
 
     page.on_route_change = route_change
-    page.go(page.route)
+    page.go("/")
+
 
 if __name__ == "__main__":
     init_db()
