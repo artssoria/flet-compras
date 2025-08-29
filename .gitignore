@@ -1,0 +1,20 @@
+# Entorno virtual
+.venv/
+env/
+venv/
+__pycache__/
+*.pyc
+
+# Archivos de configuración de VSCode
+.vscode/
+
+# Base de datos local (SQLite)
+compras.db
+
+# Archivos temporales
+*.log
+*.tmp
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
